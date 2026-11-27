@@ -2,7 +2,7 @@
 # Runs ON the EC2 instance (Ubuntu 24.04). Installs everything and checks the environment.
 # Usage: bash setup_instance.sh [repo_url]
 set -euo pipefail
-REPO_URL="${1:-https://github.com/SanskaarUndale21/StrawHats-Yugaantar-DevForge.git}"
+REPO_URL="${1:-https://github.com/pritampattar2006-creator/empty-.git}"
 BRANCH="${2:-main}"
 
 sudo apt-get update -qq

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vault Breach: tactical arena shooter</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#07090c;color:#e8edf2;font:15px/1.45 "Segoe UI",system-ui,sans-serif;overflow:hidden;user-select:none}
+canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+.screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 20%,#162432ee,#05070af5);z-index:5}
+.screen.on{display:flex}
+.panel{width:min(760px,94vw);max-height:92vh;overflow:auto;background:#0f151ccc;border:1px solid #ffffff1c;border-radius:16px;padding:28px 32px}
+h1{font-size:52px;letter-spacing:6px;font-weight:800;color:#fff}h1 span{color:#ffb23f}
+h2{font-size:22px;margin-bottom:14px}.sub{color:#8fa1b3;margin-bottom:22px}
+button{font:600 15px "Segoe UI",sans-serif;color:#e8edf2;background:#1c2733;border:2px solid transparent;border-radius:9px;padding:11px 18px;cursor:pointer}
+button:hover,button.focus{background:#2a3a4b;border-color:#ffb23f;outline:none}
+button.main{background:#e08a14;color:#120b00}button.main:hover,button.main.focus{background:#ffb23f;border-color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.col{display:flex;flex-direction:column;gap:10px}.row{display:flex;gap:10px;flex-wrap:wrap}
+.opt{display:grid;grid-template-columns:200px 1fr 64px;gap:12px;align-items:center;padding:6px 0}
+input[type=range]{width:100%;accent-color:#ffb23f}select{background:#1c2733;color:#e8edf2;border:1px solid #ffffff2a;border-radius:6px;padding:7px}
+input.focus,select.focus{outline:2px solid #ffb23f}
+.shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.shop button{text-align:left;display:block}.shop small{display:block;color:#8fa1b3;font-weight:400}
+table{width:100%;border-collapse:collapse}td{padding:6px 4px;border-bottom:1px solid #ffffff14}td:first-child{color:#ffb23f;width:34%}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:2;display:none;font-variant-numeric:tabular-nums}
+.box{position:absolute;background:#080c11b8;border:1px solid #ffffff18;border-radius:10px;padding:8px 16px}
+#vitals{left:18px;bottom:18px;display:flex;gap:26px}#ammo{right:18px;bottom:18px;text-align:right}
+#top{left:50%;top:12px;transform:translateX(-50%);text-align:center;min-width:260px}
+.big{font-size:34px;font-weight:700;line-height:1.1}.lab{font-size:11px;color:#8fa1b3;letter-spacing:1px}
+#money{left:18px;bottom:104px;color:#7be08a;font-weight:700;font-size:22px}
+#radar{position:absolute;left:18px;top:14px;border-radius:12px;border:1px solid #ffffff26;background:#070b10cc}
+#feed{position:absolute;right:18px;top:14px;text-align:right}#feed div{background:#080c11b8;border-radius:6px;padding:3px 10px;margin-bottom:5px}
+#msg{position:absolute;left:0;right:0;top:24%;text-align:center;font-size:30px;font-weight:700;text-shadow:0 2px 10px #000}
+#hint{position:absolute;left:0;right:0;bottom:22%;text-align:center;font-weight:600;text-shadow:0 1px 6px #000}
+#bar{position:absolute;left:50%;bottom:18%;width:260px;height:8px;margin-left:-130px;background:#000a;border-radius:4px;display:none}
+#bar i{display:block;height:100%;background:#ffb23f;border-radius:4px}
+.panel.wide{width:min(920px,96vw);max-height:96vh}h3{font-size:14px;margin-bottom:8px}h3 small{color:#8fa1b3;font-weight:400;margin-left:8px}
+.maps{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:10px}@media(max-width:720px){.maps{grid-template-columns:repeat(3,1fr)}}
+.maps button{padding:5px;font-size:13px}.maps button.sel{border-color:#ffb23f;background:#33281a}.maps canvas{display:block;width:100%;height:auto;border-radius:5px;margin-bottom:3px}
+#bigmap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(720px,80vw);height:auto;background:#070b10e0;border:1px solid #ffffff26;border-radius:14px;display:none}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #ffb23f;outline-offset:2px}
+#hurt{position:absolute;inset:0;box-shadow:inset 0 0 140px 50px #d3141400;transition:box-shadow .25s}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud">
+  <div id="hurt"></div>
+  <canvas id="radar" width="180" height="180"></canvas>
+  <canvas id="bigmap" width="720" height="560"></canvas>
+  <div class="box" id="top"></div>
+  <div id="feed"></div><div id="msg"></div><div id="hint"></div><div id="bar"><i></i></div>
+  <div class="box" id="money"></div>
+  <div class="box" id="vitals"></div>
+  <div class="box" id="ammo"></div>
+</div>
+
+<div class="screen on" id="menu"><div class="panel wide">
+  <h1>VAULT <span>BREACH</span></h1>
+  <p class="sub" id="modeinfo"></p>
+  <h3>Map <small id="mapinfo"></small></h3>
+  <div class="maps" id="maps"></div>
+  <div class="opt"><label for="set-mode">Game mode</label><select id="set-mode"><option value="0">Defuse: win rounds</option><option value="1">Survival: endless waves</option></select><span></span></div>
+  <div class="opt defuse-only"><label for="set-enemies">Enemies per round</label><input type="range" id="set-enemies" min="4" max="60" step="1"><output></output></div>
+  <div class="opt"><label for="set-diff">Difficulty</label><select id="set-diff"><option value="0">Recruit</option><option value="1">Regular</option><option value="2">Veteran</option><option value="3">Elite</option></select><span></span></div>
+  <div class="opt defuse-only"><label for="set-wins">Rounds to win</label><input type="range" id="set-wins" min="2" max="10" step="1"><output></output></div>
+  <div class="col" style="margin-top:14px">
+    <button class="main" data-act="start">Start match</button>
+    <div class="row"><button data-go="records">Records</button><button data-go="settings">Settings</button><button data-go="controls">Controls</button></div>
+  </div>
+  <p class="sub" id="pad" style="margin:12px 0 0">No controller detected. Connect one and press any button.</p>
+</div></div>
+
+<div class="screen" id="records"><div class="panel">
+  <h2>Career records</h2>
+  <p class="sub">Saved in this browser only.</p>
+  <table id="career"></table>
+  <div class="row" style="margin-top:14px"><button class="main" data-go="back">Back</button><button data-act="reset">Clear records</button></div>
+</div></div>
+
+<div class="screen" id="settings"><div class="panel">
+  <h2>Settings</h2>
+  <div class="opt"><label>Mouse sensitivity</label><input type="range" id="set-mouse" min="2" max="40"><output></output></div>
+  <div class="opt"><label>Controller look speed</label><input type="range" id="set-stick" min="5" max="50"><output></output></div>
+  <div class="opt"><label>Stick dead zone (%)</label><input type="range" id="set-dead" min="2" max="40"><output></output></div>
+  <div class="opt"><label>Controller aim slowdown</label><select id="set-assist"><option value="1">On</option><option value="0">Off</option></select><span></span></div>
+  <div class="opt"><label>Invert vertical look</label><select id="set-invert"><option value="0">Off</option><option value="1">On</option></select><span></span></div>
+  <div class="opt"><label>Controller vibration</label><select id="set-rumble"><option value="1">On</option><option value="0">Off</option></select><span></span></div>
+  <div class="opt"><label>Field of view</label><input type="range" id="set-fov" min="60" max="100"><output></output></div>
+  <div class="opt"><label>Picture quality</label><select id="set-quality"><option value="480">Fast</option><option value="720">Sharp</option><option value="1080">Ultra</option></select><span></span></div>
+  <div class="opt"><label>Crosshair colour</label><select id="set-cross"><option value="#4dff6a">Green</option><option value="#4de3ff">Cyan</option><option value="#ffe14d">Yellow</option><option value="#ffffff">White</option></select><span></span></div>
+  <div class="opt"><label>Crosshair size</label><input type="range" id="set-csize" min="3" max="16"><output></output></div>
+  <div class="opt"><label>Volume</label><input type="range" id="set-vol" min="0" max="100"><output></output></div>
+  <button data-go="back" style="margin-top:14px">Back</button>
+</div></div>
+
+<div class="screen" id="controls"><div class="panel">
+  <h2>Controls</h2>
+  <table>
+  <tr><td></td><td><b>Keyboard and mouse</b></td><td><b>Controller</b></td></tr>
+  <tr><td>Move</td><td>W A S D</td><td>Left stick</td></tr>
+  <tr><td>Look</td><td>Mouse</td><td>Right stick</td></tr>
+  <tr><td>Fire</td><td>Left click</td><td>Right trigger</td></tr>
+  <tr><td>Aim down sights</td><td>Right click</td><td>Left trigger</td></tr>
+  <tr><td>Reload</td><td>R</td><td>X / Square</td></tr>
+  <tr><td>Use / defuse (hold)</td><td>E</td><td>A / Cross</td></tr>
+  <tr><td>Crouch (steadier aim)</td><td>C or Ctrl</td><td>B / Circle</td></tr>
+  <tr><td>Sprint</td><td>Shift</td><td>Press left stick</td></tr>
+  <tr><td>Switch weapon</td><td>1, 2 or wheel</td><td>Left / right bumper</td></tr>
+  <tr><td>Grenade</td><td>G</td><td>Press right stick</td></tr>
+  <tr><td>Full map</td><td>M</td><td>Back / Share</td></tr>
+  <tr><td>Buy menu</td><td>B</td><td>Y / Triangle</td></tr>
+  <tr><td>Pause</td><td>Esc or P</td><td>Start / Options</td></tr>
+  <tr><td>Menus</td><td>Mouse</td><td>D-pad, A select, B back</td></tr>
+  </table>
+  <button data-go="back" style="margin-top:14px">Back</button>
+</div></div>
+
+<div class="screen" id="buy"><div class="panel">
+  <h2>Armoury <span id="buymoney" style="color:#7be08a"></span></h2>
+  <p class="sub" id="buytime"></p>
+  <div class="shop" id="shop"></div>
+  <button class="main" data-act="resume" style="margin-top:16px">Back to the fight</button>
+</div></div>
+
+<div class="screen" id="pause"><div class="panel">
+  <h2>Paused</h2><div class="col"><button class="main" data-act="resume">Resume</button><button data-go="settings">Settings</button><button data-go="controls">Controls</button><button data-act="quit">Quit to menu</button></div>
+</div></div>
+
+<div class="screen" id="over"><div class="panel">
+  <h1 id="overtitle"></h1><p class="sub" id="overscore"></p><table id="stats"></table>
+  <div class="row" style="margin-top:16px"><button class="main" data-act="start">Play again</button><button data-act="quit">Main menu</button></div>
+</div></div>
+
+<script src="game.js"></script>
+</body>
+</html>

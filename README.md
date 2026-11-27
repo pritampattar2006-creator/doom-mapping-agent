@@ -48,8 +48,8 @@ are downloaded with the clone.
 
 ```bash
 git lfs install
-git clone https://github.com/SanskaarUndale21/StrawHats-Yugaantar-DevForge.git
-cd StrawHats-Yugaantar-DevForge
+git clone https://github.com/pritampattar2006-creator/empty-.git
+cd empty-
 uv sync
 ```
 
