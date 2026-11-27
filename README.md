@@ -297,10 +297,13 @@ A laptop manages about 400 environment steps per second; a 64-core cloud machine
 
 ## 9. Repository layout
 
+Diagrams of how the parts fit together: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ```
 submission/   the agent that is evaluated
 training/     the full training pipeline, benchmark and viewer (read by reviewers, not by the scorer)
-docs/         PROJECT_BRIEF.pdf, and the organisers' contract, rules, submission and evaluation notes
+arena_game/   optional browser game; GAME.bat opens the optional game menu
+docs/         ARCHITECTURE.md, PROJECT_BRIEF.pdf, and the organisers' contract, rules, submission and evaluation notes
 env/          the official ViZDoom wrapper from the starter template (unchanged)
 maps/         the template's test map
 tests/        the template's tests

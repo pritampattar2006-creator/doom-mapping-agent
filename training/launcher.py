@@ -1,4 +1,4 @@
-"""Game menu: play, watch the trained agent, open the results page, or continue training."""
+"""Game menu: play the game, watch the trained agent, or make random maps."""
 
 from __future__ import annotations
 
@@ -8,8 +8,6 @@ import tkinter as tk
 import webbrowser
 from pathlib import Path
 from tkinter import messagebox, ttk
-
-import dashboard  # standard library only; provides the training status and benchmark history
 
 ROOT = Path(__file__).resolve().parents[1]
 PY = str(Path(sys.executable).with_name("python.exe"))
@@ -25,7 +23,6 @@ class Menu(tk.Tk):
         self.title("StrawHats DOOM")
         self.configure(bg=BG, padx=36, pady=24)
         self.resizable(False, False)
-        self.server = None
         style = ttk.Style(self)
         style.theme_use("clam")
         style.configure("TCombobox", fieldbackground=DARK, background=DARK, foreground=INK, arrowcolor=INK,
@@ -49,18 +46,12 @@ class Menu(tk.Tk):
         self.button("▶   PLAY GAME", self.play, RED, 16).pack(fill="x", pady=(16, 6))
         self.button("Vault Breach arena: 12 maps, bots, survival", self.arena).pack(fill="x", pady=3)
         self.button("Watch the AI play", self.watch).pack(fill="x", pady=3)
-        self.button("Training results and replays", self.results).pack(fill="x", pady=3)
-        self.button("Continue training the AI (2 hours)", self.train).pack(fill="x", pady=3)
         self.button("Random maps: make, watch or play", self.random_window).pack(fill="x", pady=3)
         self.maker = None
 
         self.label("W A S D move  ·  arrows or mouse turn  ·  click or Ctrl fire\n"
                    "Space or E open doors  ·  1-7 or wheel change weapon\n"
                    "Shift run  ·  Tab map  ·  Esc game menu", 10, MUTED).pack(pady=(16, 0))
-        self.state_line = self.label("", 10, INK)
-        self.state_line.pack(pady=(10, 0))
-        self.refresh()
-        self.protocol("WM_DELETE_WINDOW", self.quit_all)
 
     def label(self, text, size, colour, bold=False):
         return tk.Label(self, text=text, bg=BG, fg=colour, justify="center",
@@ -128,52 +119,11 @@ class Menu(tk.Tk):
     def arena(self):
         webbrowser.open((ROOT / "arena_game" / "index.html").as_uri())
 
-    def refresh(self):
-        """Status line: is training writing, and the best benchmark so far."""
-        status = dashboard.status()
-        text = f"Training: {status['block'] or 'running'}" if status["live"] else "Training: stopped"
-        bench = dashboard.load_json(dashboard.RESULTS / "benchmarks.json", [])
-        if bench:
-            text += f"  ·  best benchmark score {max(b['score'] for b in bench):.2f}"
-        self.state_line.config(text=text)
-        self.after(15000, self.refresh)
-
-    def training_running(self):
-        """True if a training pipeline process exists (or if that cannot be checked)."""
-        query = ("@(Get-CimInstance Win32_Process -Filter \"Name like 'python%'\" | Where-Object "
-                 r"{ $_.CommandLine -match 'pipeline\.py|run\.py\W+(train|distill)' }).Count")
-        try:
-            out = subprocess.check_output(["powershell", "-NoProfile", "-Command", query], text=True, timeout=30,
-                                          creationflags=NO_WINDOW)
-            return int(out.strip()) > 0
-        except (OSError, subprocess.SubprocessError, ValueError):
-            return True
-
     def watch(self):
         if not (ROOT / "submission" / "weights" / "doomnet.pt").exists():
-            messagebox.showinfo("Not ready", "The AI has no saved weights yet. Try again after training.")
+            messagebox.showinfo("Not ready", "The AI has no saved weights yet. Run git lfs pull to download them.")
             return
         self.start("training/watch.py", "--stage", "1", "--episodes", "5", flags=NEW_CONSOLE)
-
-    def results(self):
-        if self.server is None or self.server.poll() is not None:
-            self.server = self.start("training/dashboard.py")  # exits quietly if the page is already running
-        self.after(1200, lambda: webbrowser.open("http://127.0.0.1:8800"))
-
-    def train(self):
-        if self.training_running():
-            messagebox.showinfo("Already training", "A training run is active (or could not be ruled out), so a "
-                                "second one was not started.\nOpen “Training results and replays” to follow it.")
-            return
-        if messagebox.askyesno("Continue training", "Train for 2 more hours?\n\nKeep the laptop plugged in "
-                               "and ventilated. Training pauses above 80 °C. Do not start it twice."):
-            self.start("training/pipeline.py", "--hours", "2", flags=NEW_CONSOLE)
-
-    def quit_all(self):
-        if self.server is not None and self.server.poll() is None:
-            self.server.terminate()
-        self.destroy()
-
 
 if __name__ == "__main__":
     Menu().mainloop()
